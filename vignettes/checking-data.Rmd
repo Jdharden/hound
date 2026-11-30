@@ -1,0 +1,106 @@
+---
+title: "Checking your data before you publish"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Checking your data before you publish}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+```{r setup}
+library(hound)
+```
+
+Most data corrections don't come from hard math. They come from duplicate
+rows, joins that drop records, totals that don't add up and codes that a
+spreadsheet quietly mangled. hound has a check for each.
+
+## Get to know a new dataset
+
+`scent()` gives one row per column with its type, missing values, distinct
+values, range and most common values.
+
+```{r}
+contracts <- data.frame(
+  vendor = c("Acme Holdings, L.L.C.", "ACME HOLDINGS LLC", "Brightline Inc.",
+             "Crestview Corporation", "Brightline Inc.", NA),
+  amount = c("$120,000", "$80,000", "$450,000", "(5,000)", "$450,000", "$30,000"),
+  department = c("Police", "police", "Parks", "Fire", "Parks", "Fire")
+)
+scent(contracts)
+```
+
+`sniff()` counts each value of a column. It's the fastest way to spot
+inconsistent categories, like "Police" and "police".
+
+```{r}
+sniff(contracts, department)
+```
+
+## Clean the messy parts
+
+Money stored as text can't be added up. `parse_money()` handles dollar signs,
+commas, accounting-style negatives and suffixes like "1.2M".
+
+```{r}
+contracts$amount <- parse_money(contracts$amount)
+contracts$amount
+```
+
+Vendor names are written several ways. `standardize_names()` builds a key you
+can group on.
+
+```{r}
+contracts$vendor_key <- standardize_names(contracts$vendor)
+dig(contracts, vendor_key, amount)
+```
+
+## Find duplicates
+
+The Brightline contract appears twice. Is that two contracts or one
+double-counted?
+
+```{r}
+find_dupes(contracts, vendor_key, amount)
+```
+
+## Check joins
+
+Joins are where rows silently disappear (no match) or multiply (duplicate
+keys). Run `check_join()` before `left_join()`.
+
+```{r}
+scores <- data.frame(district = c("A01", "A02", "B07", "C11"),
+                     pass_rate = c(81, 77, 90, 68))
+poverty <- data.frame(district_id = c("A01", "A02", "A02", "C12"),
+                      child_poverty = c(12, 30, 30, 18))
+check_join(scores, poverty, by = c("district" = "district_id"))
+```
+
+## Check totals
+
+When an agency reports a total, make sure the parts add up to it.
+
+```{r}
+precincts <- data.frame(
+  county = c("Adams", "Adams", "Baker", "Baker"),
+  votes = c(1200, 860, 4300, 3900),
+  certified_total = c(2060, 2060, 8250, 8250)
+)
+check_totals(precincts, votes, certified_total, .by = county)
+```
+
+## Geographic codes
+
+Excel turns county code 01001 into 1001, which breaks joins with Census data.
+`fix_fips()` puts the zeros back, and `state_convert()` moves between names,
+postal codes, AP abbreviations and FIPS codes.
+
+```{r}
+fix_fips(c(1001, 6037, 48201))
+state_convert(c("CA", "texas", "N.Y.", "6"), to = "ap")
+```

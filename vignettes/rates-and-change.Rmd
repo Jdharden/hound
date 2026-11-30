@@ -1,0 +1,129 @@
+---
+title: "Rates, inflation and change over time"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Rates, inflation and change over time}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+```{r setup}
+library(hound)
+```
+
+## Percent change and percentage points
+
+`percent_change()` takes the new value first, then the old one.
+
+```{r}
+percent_change(new = 1344, old = 1200)
+```
+
+When the numbers are themselves rates, the change is usually reported in
+percentage points. hound reminds you which is which.
+
+```{r}
+pct_point_change(new = 6, old = 4)
+```
+
+For growth over many years, `annual_rate()` gives the steady yearly rate,
+which is smaller than dividing the total change by the number of years.
+
+```{r}
+annual_rate(new = 1880, old = 1050, years = 10)
+```
+
+## Rates per capita
+
+```{r}
+stops <- data.frame(
+  group = c("Black", "White", "Hispanic"),
+  searches = c(1200, 900, 400),
+  stops = c(40000, 70000, 15000)
+)
+rate_per(stops, searches, stops, per = 100, name = "search_rate")
+```
+
+When you combine places, sum first and divide second. `rate_per()` does that
+with `.by`. Averaging rates would give a small town the same weight as a big
+city.
+
+```{r}
+counties <- data.frame(
+  region = c("North", "North", "South"),
+  deaths = c(3, 120, 40),
+  population = c(6000, 410000, 90000)
+)
+rate_per(counties, deaths, population, .by = region)
+```
+
+Rates built on small counts swing wildly. `small_n_flag()` uses the National
+Center for Health Statistics' threshold of 20 events.
+
+```{r}
+counties |> rate_per(deaths, population) |> small_n_flag(deaths)
+```
+
+## Comparing two groups
+
+`rate_ratio()` answers "how many times as likely", with a confidence interval.
+`say_ratio()` puts it in words.
+
+```{r}
+rr <- rate_ratio(1200, 40000, 900, 70000)
+rr
+paste("Black drivers were searched at", say_ratio(rr$ratio), "the rate of white drivers.")
+```
+
+## Inflation
+
+`adjust_inflation()` uses the bundled annual CPI-U table (`cpi_u`) from the
+Bureau of Labor Statistics.
+
+```{r}
+adjust_inflation(1.60, from_year = 1968, to_year = 2024)
+tail(cpi_u)
+```
+
+Call `fetch_cpi()` to download a fresh table when new data comes out.
+
+## Year to date
+
+"Homicides are down so far this year" needs a fair comparison: Jan. 1 through
+today, compared with Jan. 1 through the same day in earlier years.
+
+```{r}
+set.seed(42)
+homicides <- data.frame(date = as.Date("2023-01-01") + sort(sample(0:1050, 380)))
+ytd_compare(homicides, date)
+```
+
+## Smoothing and indexing
+
+```{r}
+daily <- c(12, 15, 9, 22, 18, 11, 14, 30, 16, 13)
+round(rolling_avg(daily, n = 7), 1)
+
+prices <- data.frame(
+  year = rep(2000:2003, 2),
+  series = rep(c("home price", "wages"), each = 4),
+  value = c(150, 165, 180, 210, 40, 41, 42.5, 43)
+)
+index_to_base(prices, value, year, base = 2000, .by = series)
+```
+
+## Census margins of error
+
+American Community Survey numbers are estimates. Before writing that poverty
+rose, check that the change is bigger than the margin of error.
+
+```{r}
+acs_compare(est1 = 15.0, moe1 = 1.3, est2 = 14.2, moe2 = 1.1)
+```
+
+The difference isn't statistically significant, so the story is that poverty
+was essentially flat.

@@ -1,0 +1,111 @@
+---
+title: "Getting started with hound"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with hound}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+hound is built around one idea: every number in a story should be easy to
+check. Its functions do the calculations reporters use most, warn you about
+the mistakes that lead to corrections, and keep a running record of what you
+did so you can show your work.
+
+This vignette walks through a short story from raw data to a finished
+sentence, a chart and a methods note.
+
+```{r setup}
+library(hound)
+clear_work()
+```
+
+## The data
+
+Say a state health department sends overdose deaths by county for two years.
+
+```{r}
+overdoses <- data.frame(
+  county = rep(c("Adams", "Baker", "Clark", "Dunn", "Ellis"), each = 2),
+  year = rep(c(2019, 2024), 5),
+  deaths = c(10, 18, 96, 131, 2, 4, 31, 29, 44, 70),
+  population = c(51000, 52300, 402000, 415000, 6200, 6050,
+                 118000, 121500, 160000, 171000)
+)
+```
+
+## Look before you calculate
+
+`scent()` profiles every column, and `find_dupes()` checks for repeated rows.
+
+```{r}
+scent(overdoses)
+find_dupes(overdoses, county, year)
+```
+
+## Turn counts into rates
+
+Bigger counties have more deaths simply because they have more people.
+`rate_per()` puts everyone on the same scale, and `small_n_flag()` warns that
+Clark County's rate rests on a handful of deaths.
+
+```{r}
+rates <- overdoses |>
+  rate_per(deaths, population) |>
+  small_n_flag(deaths)
+rates[rates$year == 2024, ]
+```
+
+## Measure the change
+
+`change_table()` compares the two years for every county at once.
+
+```{r}
+changes <- change_table(rates, county, year, rate, from = 2019, to = 2024)
+changes
+```
+
+## Write the sentence
+
+The `say_*()` functions turn results into AP-style text, so the numbers in your
+copy come straight from the code.
+
+```{r}
+statewide <- rate_per(overdoses, deaths, population, .by = year)
+statewide
+
+paste0("The statewide overdose death rate per 100,000 residents ",
+       say_change(round(statewide$rate[2], 1), round(statewide$rate[1], 1), 2024, 2019),
+       ".")
+```
+
+## Chart it
+
+```{r, fig.width = 6, fig.height = 4}
+chart_change(changes, county, labels = c("2019", "2024"),
+             title = "Overdose death rates rose in four of five counties",
+             subtitle = "Deaths per 100,000 residents",
+             caption = "Source: State health department")
+```
+
+## Show your work
+
+Every hound calculation was recorded along the way. Paste this into a "How we
+did this" box, or send it to your editor.
+
+```{r}
+show_work()
+```
+
+## Where to go next
+
+* `vignette("checking-data")` covers duplicates, joins, totals and cleaning
+  messy records.
+* `vignette("rates-and-change")` covers per-capita rates, inflation,
+  percentage points, year-to-date comparisons and Census margins of error.
+* `vignette("writing-with-numbers")` covers AP-style numbers, rankings,
+  outliers, charts and tables.

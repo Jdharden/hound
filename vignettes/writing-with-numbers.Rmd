@@ -1,0 +1,124 @@
+---
+title: "Writing with numbers: context, words, charts and tables"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Writing with numbers}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+```{r setup}
+library(hound)
+```
+
+## Numbers in AP style
+
+```{r}
+say_number(c(4, 12, 1500, 2345678, 3.4e9))
+say_number(c(5, 1250, 1.2e6), money = TRUE)
+say_percent(c(12, 12.46, 0.6))
+ap_date(as.Date(c("2024-09-04", "2024-03-15")), year = "always")
+```
+
+## Changes, ratios and ranks in words
+
+```{r}
+say_change(new = 1344, old = 1200, new_label = 2023, old_label = 2019)
+say_ratio(c(2.34, 2, 0.5))
+say_ratio(c(0.26, 0.48), style = "fraction")
+say_rank(3, total = 50, noun = "states")
+```
+
+## Ranking and context
+
+`rank_with_ties()` ranks the way sports standings do.
+
+```{r}
+teacher_pay <- c(California = 95000, `New York` = 92000, Texas = 61000,
+                 Florida = 61000, Mississippi = 53000)
+rank_with_ties(teacher_pay)
+```
+
+`top_n_share()` answers "how concentrated is this?"
+
+```{r}
+evictions <- data.frame(
+  landlord = c("A", "B", "C", "D", "E", "F", "G", "H"),
+  filings = c(410, 220, 90, 40, 30, 20, 10, 5)
+)
+top_n_share(evictions, filings, landlord, n = 2)
+```
+
+`record_check()` supports "the most since" claims, and `vs_benchmark()`
+compares each place with an average.
+
+```{r}
+rain <- data.frame(year = 2010:2024,
+                   inches = c(43, 37, 38, 45, 40, 39, 42, 38, 41, 37, 40, 39, 43, 38, 50))
+record_check(rain, inches, year)
+
+spending <- data.frame(district = c("North", "South", "East", "West"),
+                       per_pupil = c(14200, 9800, 11000, 10400))
+vs_benchmark(spending, per_pupil, benchmark = median)
+```
+
+## Outliers
+
+An outlier is a question to report out, not a finding.
+
+```{r}
+charges <- data.frame(
+  hospital = LETTERS[1:10],
+  avg_charge = c(21, 23, 19, 25, 22, 24, 20, 61, 23, 22) * 1000
+)
+find_outliers(charges, avg_charge)
+
+overtime <- data.frame(month = 1:12,
+                       hours = c(20, 22, 19, 21, 24, 66, 23, 20, 22, 21, 25, 22))
+spike_detect(overtime, hours, month)[6, ]
+```
+
+Before reporting an average, check whether it's being pulled by a few values.
+
+```{r}
+home_sales <- c(210, 225, 240, 260, 255, 230, 2900, 245) * 1000
+mean_or_median(home_sales)
+```
+
+## Charts
+
+`theme_hound()` is a clean publication theme. `chart_change()` draws the
+before-and-after chart most change stories need.
+
+```{r, fig.width = 6, fig.height = 4}
+pop <- data.frame(
+  county = rep(c("Adams", "Baker", "Clark", "Dunn"), each = 2),
+  year = rep(c(2010, 2020), 4),
+  population = c(12000, 11100, 45000, 51000, 8000, 7900, 23000, 24500)
+)
+changes <- change_table(pop, county, year, population, from = 2010, to = 2020)
+chart_change(changes, county, type = "bar",
+             title = "Baker and Dunn counties grew",
+             subtitle = "Population change, 2010 to 2020",
+             caption = "Source: U.S. Census Bureau")
+```
+
+## Tables and handoffs
+
+`hound_table()` builds a formatted gt table (install gt first), and
+`to_datawrapper()` writes a clean CSV for the graphics desk.
+
+```{r, eval = requireNamespace("gt", quietly = TRUE)}
+hound_table(changes, title = "Population change by county",
+            source = "U.S. Census Bureau", decimals = 0)
+```
+
+```{r}
+path <- tempfile(fileext = ".csv")
+to_datawrapper(changes, path, digits = 1)
+readLines(path)
+```
